@@ -82,6 +82,15 @@ integration pull request is green, and the root repository records the platform
 revision. These Git files are synchronized from the root harness; change them
 there.
 
+Every task is tracked by one issue in `x-farmer/x-farmer-dev`. Confirm it with
+the developer when the preparation gate creates the branch and record it with
+`--issue <n>`; when none matches, ask whether to open one. XClient pull request
+bodies reference it as `Refs x-farmer/x-farmer-dev#<n>` and never with a closing
+keyword such as `Closes`: XClient pull requests merge before the root pull
+request, which closes the issue with `Closes #<n>`. The `pr-issue-reference`
+workflow only warns about a missing reference and never blocks a merge. The
+full rule is Issue Links in `docs/standards/git-workflow.md`.
+
 ## Plans, Commits, Skills, And Harness Changes
 
 - Run `skills/validate/scripts/validate.sh` before committing XClient changes;

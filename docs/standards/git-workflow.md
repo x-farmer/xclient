@@ -38,6 +38,32 @@ Feature branches use `<type>/<task-name>` or `<type>/<developer>/<task-name>`:
 - `<developer>` is optional and names the human owner. AI agents omit it by
   default and never use a tool-specific prefix such as `codex/` or `cursor/`.
 
+## Issue Links
+
+Every task is tracked by one issue in `x-farmer/x-farmer-dev`, also when it
+changes only one subproject, so that the platform board can follow the work
+without relying on anyone remembering to link it.
+
+- Before the task branch is created, search the open `x-farmer/x-farmer-dev`
+  issues for the task and confirm the match with the developer. When none
+  matches, ask the developer whether to open a new issue or to have the xfarm
+  PM agent open it; do not open one without that confirmation.
+- Record the confirmed number with the preparation gate's `--issue <n>`. The
+  gate keeps it in the clone's Git configuration as `branch.<branch>.issue` and
+  prints it as `issue=` on every later run, including the run before push.
+- The x-farmer-dev root pull request body contains `Closes #<n>`, so the issue
+  closes when the platform owner merges root, which is the task's acceptance.
+- Every component pull request body contains `Refs x-farmer/x-farmer-dev#<n>`
+  and no closing keyword (`close`, `fix`, `resolve`, or their forms). Component
+  pull requests merge before root, and a closing keyword would close the issue
+  before the platform owner accepts the task.
+- Commit messages never put a closing keyword in front of the task issue: a
+  commit that lands on the default branch `dev` closes the issue it names.
+
+Each repository's `pr-issue-reference` workflow warns when a pull request body
+lacks the expected reference. It is not a required check and never blocks a
+merge; the agent and the pull request template provide the link.
+
 ## Required Checkpoints
 
 ### Starting a new task
@@ -47,16 +73,17 @@ Before editing code, configuration, scripts, tests, or documentation:
 1. Fetch and prune the remote refs.
 2. Verify that the working tree is clean. A dirty tree must be resolved by its
    owner or left untouched while the new task starts in a separate worktree.
-3. Create a new feature branch directly from the fetched `origin/dev`, named
-   as described in [Branch Naming](#branch-naming).
-4. Do not configure the new branch to track `origin/dev`; its upstream is set
+3. Confirm the task issue as described in [Issue Links](#issue-links).
+4. Create a new feature branch directly from the fetched `origin/dev`, named
+   as described in [Branch Naming](#branch-naming), and record the issue.
+5. Do not configure the new branch to track `origin/dev`; its upstream is set
    to its same-named remote branch on first push.
 
 The canonical root workflow is:
 
 ```bash
 python3 skills/prepare-feature-branch/scripts/prepare-feature-branch.py \
-  --branch <type>/<task-name>
+  --branch <type>/<task-name> --issue <n>
 ```
 
 The creation result is `push_mode=not-ready` with no push command because an
