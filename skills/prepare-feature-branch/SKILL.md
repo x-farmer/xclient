@@ -15,17 +15,52 @@ This is a freshness, lifecycle, linear-history, and isolation gate. It does not
 commit, push, stash, discard changes, resolve conflicts, or decide that an old
 branch belongs to a new task.
 
+## Task Issue
+
+Every task is tracked by one issue in `x-farmer/x-farmer-dev`, also when it
+changes only one subproject; see Issue Links in
+`docs/standards/git-workflow.md`. Before creating the branch:
+
+1. Search the open issues for the task:
+
+   ```bash
+   gh issue list -R x-farmer/x-farmer-dev --state open --search "<keywords>" \
+     --json number,title,url
+   ```
+
+2. Show the developer the likely match and get an explicit confirmation of the
+   issue number. Do not pick an issue silently when several could match.
+3. When none matches, ask the developer whether to open a new issue, or to have
+   the xfarm PM agent open it, and wait for the number. Open an issue only after
+   that confirmation:
+
+   ```bash
+   gh issue create -R x-farmer/x-farmer-dev --title "<summary>" --body-file <file>
+   ```
+
+   If the developer declines an issue, continue without `--issue` and mention
+   the missing link when delivering.
+
+Pass the confirmed number to the gate with `--issue <n>` (`51`, `#51`, and
+`x-farmer/x-farmer-dev#51` are accepted). The gate records it only after a
+successful run, in this clone's Git configuration as `branch.<branch>.issue`,
+and prints it as `issue=<n>` on every later run, including the run before push;
+`issue=-` means none is recorded. The record is local to the clone, so pass
+`--issue` again when resuming on another machine; a later `--issue` replaces a
+wrong number. Inside the x-farmer-dev monorepo, pass it to the root gate and to
+each `--repo src/<project>` gate of the task.
+
 ## New Task
 
 Confirm that the current branch is `dev`, `main`, or detached and that the
-working tree contains no changes owned by another task. Choose a unique branch
-name for the task that follows the Branch Naming section of
-`docs/standards/git-workflow.md`, then run from the applicable Git working
-tree:
+working tree contains no changes owned by another task. Confirm the task issue
+as described above. Choose a unique branch name for the task that follows the
+Branch Naming section of `docs/standards/git-workflow.md`, then run from the
+applicable Git working tree:
 
 ```bash
 python3 skills/prepare-feature-branch/scripts/prepare-feature-branch.py \
-  --branch <type>/<task-name>
+  --branch <type>/<task-name> --issue <n>
 ```
 
 The script fetches first, rejects dirty state or branch-name collisions, and
@@ -59,6 +94,9 @@ If rebase reports conflicts, preserve the conflict state, explain the affected
 paths, and resolve them only within the current task's scope. Rerun the relevant
 validation after the rebase completes.
 
+If the gate prints `issue=-` and the developer has not declined an issue for
+this task, confirm it as described in Task Issue and rerun with `--issue <n>`.
+
 ## Other Working Trees
 
 The default repository is the current checkout. When this repository is the
@@ -66,7 +104,7 @@ x-farmer-dev root, pass an affected submodule path explicitly:
 
 ```bash
 python3 skills/prepare-feature-branch/scripts/prepare-feature-branch.py \
-  --repo src/<project> --branch <type>/<task-name>
+  --repo src/<project> --branch <type>/<task-name> --issue <n>
 ```
 
 Run the gate independently for every affected Git working tree. Prepare the
@@ -99,8 +137,9 @@ tree being pushed. If it rebases any commit, rerun the validation appropriate
 to that project before pushing.
 
 The gate prints `push_mode`, `push_expected_sha`, and the exact `push_command`
-permitted by the fetched state. Use `--json` for machine-readable output. After
-explicit push authorization, execute only the emitted command:
+permitted by the fetched state, and the task issue as `issue`. Use `--json`
+for machine-readable output. After explicit push authorization, execute only
+the emitted command:
 
 - `create-only`: first publication with an empty expected lease;
 - `fast-forward`: normal push with an explicit destination ref;

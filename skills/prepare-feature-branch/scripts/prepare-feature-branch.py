@@ -4,12 +4,17 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
+
+
+ISSUE_REPOSITORY = "x-farmer/x-farmer-dev"
+ISSUE_REFERENCE = re.compile(rf"(?:{re.escape(ISSUE_REPOSITORY)})?#?([1-9][0-9]*)")
 
 
 class PreparationError(RuntimeError):
@@ -30,6 +35,7 @@ class PreparationResult:
     push_expected_sha: str | None
     push_command: str
     adopt_command: str = "-"
+    issue: int | None = None
 
 
 @dataclass(frozen=True)
@@ -321,6 +327,33 @@ def inspect_remote_feature(
     )
 
 
+def parse_issue(value: str) -> int:
+    """Return the issue number from `51`, `#51`, or `x-farmer/x-farmer-dev#51`."""
+    match = ISSUE_REFERENCE.fullmatch(value.strip())
+    if match is None:
+        raise ValueError(f"not an {ISSUE_REPOSITORY} issue reference: {value}")
+    return int(match.group(1))
+
+
+def issue_config_key(branch: str) -> str:
+    """Return the Git configuration key that holds one branch's task issue."""
+    return f"branch.{branch}.issue"
+
+
+def recorded_issue(repo: Path, branch: str) -> int | None:
+    """Return the task issue recorded for a branch in this clone, if any."""
+    result = git(repo, "config", "--get", issue_config_key(branch), check=False)
+    value = result.stdout.strip()
+    if result.returncode != 0 or not value:
+        return None
+    try:
+        return parse_issue(value)
+    except ValueError as error:
+        raise PreparationError(
+            f"{issue_config_key(branch)} holds an invalid value; rerun with --issue <n>"
+        ) from error
+
+
 def prepare(
     repo: Path,
     *,
@@ -328,9 +361,31 @@ def prepare(
     remote: str = "origin",
     base: str = "dev",
     expect_remote_sha: str | None = None,
+    issue: int | None = None,
 ) -> PreparationResult:
-    """Create or refresh one task-owned feature branch."""
+    """Create or refresh one task-owned feature branch and report its task issue."""
     repo = repo.resolve()
+    result = prepare_branch(
+        repo,
+        branch=branch,
+        remote=remote,
+        base=base,
+        expect_remote_sha=expect_remote_sha,
+    )
+    if issue is not None:
+        git(repo, "config", issue_config_key(result.branch), str(issue))
+    return replace(result, issue=recorded_issue(repo, result.branch))
+
+
+def prepare_branch(
+    repo: Path,
+    *,
+    branch: str | None,
+    remote: str,
+    base: str,
+    expect_remote_sha: str | None,
+) -> PreparationResult:
+    """Create or refresh the branch without touching its recorded task issue."""
     if output(repo, "rev-parse", "--is-inside-work-tree") != "true":
         raise PreparationError(f"not a Git working tree: {repo}")
 
@@ -455,6 +510,7 @@ def format_result(result: PreparationResult, *, as_json: bool) -> str:
         ("push_expected_sha", result.push_expected_sha or "-"),
         ("push_command", result.push_command),
         ("adopt_command", result.adopt_command),
+        ("issue", result.issue or "-"),
     )
     return "\n".join(f"{key}={value}" for key, value in values)
 
@@ -470,6 +526,11 @@ def parse_args() -> argparse.Namespace:
         "--expect-remote-sha",
         help="remote feature SHA that a deliberate local rewrite replaces",
     )
+    parser.add_argument(
+        "--issue",
+        type=parse_issue,
+        help=f"{ISSUE_REPOSITORY} issue number that tracks this task",
+    )
     parser.add_argument("--json", action="store_true")
     return parser.parse_args()
 
@@ -484,6 +545,7 @@ def main() -> int:
             remote=args.remote,
             base=args.base,
             expect_remote_sha=args.expect_remote_sha,
+            issue=args.issue,
         )
     except PreparationError as error:
         print(f"ERROR: {error}", file=sys.stderr)
