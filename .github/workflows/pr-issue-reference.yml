@@ -1,0 +1,75 @@
+name: pr-issue-reference
+
+on:
+  pull_request:
+    branches: [dev]
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+# The check reads only the event payload, so the token needs no scope.
+permissions: {}
+
+jobs:
+  issue-reference:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, x64, component-ci]
+    timeout-minutes: 5
+    steps:
+      - name: Warn when the body lacks the task issue reference
+        # A reminder only: keep it out of the required checks so it never blocks a merge.
+        continue-on-error: true
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          REFERENCE_MODE: component
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          body = re.sub(r"<!--.*?-->", "", os.environ.get("PR_BODY") or "", flags=re.S)
+          root = os.environ["REFERENCE_MODE"] == "root"
+          # In x-farmer-dev a bare #<n> is its own issue; in a component it is not.
+          target = r"x-farmer/x-farmer-dev#|https://github\.com/x-farmer/x-farmer-dev/issues/"
+          if root:
+              target += "|#"
+          reference = rf"(?<![\w/-])(?:{target})([1-9][0-9]*)\b"
+          closing = rf"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+{reference}"
+          closed = re.findall(closing, body, flags=re.I)
+          referenced = re.findall(reference, body, flags=re.I)
+          guide = "See Issue Links in x-farmer-dev docs/standards/git-workflow.md."
+
+          if root and closed:
+              message = None
+          elif root and referenced:
+              message = (
+                  "The body references an issue but has no `Closes #<n>`, so the "
+                  f"issue stays open after this root pull request merges. {guide}"
+              )
+          elif root:
+              message = (
+                  "The body has no `Closes #<n>` for the x-farmer/x-farmer-dev issue "
+                  f"that tracks this task. {guide}"
+              )
+          elif closed:
+              message = (
+                  "The body closes x-farmer/x-farmer-dev#" + closed[0] + ". Component "
+                  "pull requests merge before root; write "
+                  "`Refs x-farmer/x-farmer-dev#<n>` so the issue closes with the "
+                  f"root pull request. {guide}"
+              )
+          elif referenced:
+              message = None
+          else:
+              message = (
+                  "The body has no `Refs x-farmer/x-farmer-dev#<n>` for the issue "
+                  f"that tracks this task. {guide}"
+              )
+
+          numbers = ", ".join(sorted(set(referenced), key=int))
+          summary = f"Issue reference: #{numbers}" if message is None else f"Issue reference: {message}"
+          if message is not None:
+              print(f"::warning title=Issue reference::{message}")
+          else:
+              print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+              handle.write(summary + "\n")
+          PY
