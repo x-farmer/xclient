@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "project": "xclient",
+  "toolchains": [
+    {
+      "name": "uv",
+      "version_file": "pyproject.toml"
+    },
+    {
+      "name": "python",
+      "version_file": ".python-version"
+    }
+  ],
+  "system_packages": {
+    "debian": [
+      "git"
+    ],
+    "rhel": [
+      "git"
+    ]
+  },
+  "verify": [
+    "skills/validate/scripts/validate.sh",
+    "--install"
+  ]
+}
