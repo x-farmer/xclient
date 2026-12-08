@@ -180,6 +180,46 @@ rebase-merges that the workflow performs for that task. It never authorizes:
   unscoped lease; or
 - skipping Git hooks with `--no-verify`.
 
+## GitHub Connection
+
+The repositories are private and their remotes use SSH (`git@github.com:...`).
+Some networks reach GitHub on SSH port 22, others only on port 443. Fetch, pull,
+and push try port 22 first and fall back to `ssh.github.com:443`; they never
+fall back to HTTPS, a credential helper, or a token in a URL. This applies to
+Git transport only, not to `gh`.
+
+1. Probe port 22 before the gate fetches:
+
+   ```bash
+   timeout 20 git ls-remote --exit-code origin refs/heads/dev >/dev/null
+   ```
+
+2. If the probe fails or times out, route GitHub SSH through port 443 for the
+   rest of the shell session and probe again:
+
+   ```bash
+   export GIT_CONFIG_COUNT=1
+   export GIT_CONFIG_KEY_0='url.ssh://git@ssh.github.com:443/.insteadOf'
+   export GIT_CONFIG_VALUE_0='git@github.com:'
+   ```
+
+   The rewrite reaches every Git process started from that shell: the gate's
+   fetch, submodule commands, and the gate's `push_command`, which still runs
+   unchanged. The remote name, leases, and hooks are unaffected.
+3. If port 443 also fails, stop and report the failure.
+
+`ssh.github.com:443` serves the same host keys as `github.com`. Before its first
+use on a machine, add them from the already trusted `github.com` entries:
+
+```bash
+ssh-keygen -F github.com | grep -v '^#' \
+  | awk '{ $1 = "[ssh.github.com]:443"; print }' >> ~/.ssh/known_hosts
+```
+
+When `known_hosts` has no `github.com` entry, compare `ssh-keyscan -p 443
+ssh.github.com | ssh-keygen -lf -` with GitHub's published SSH key fingerprints
+before trusting the keys.
+
 ## Multi-Repository Order
 
 The root repository and every subproject are separate Git working trees, so
