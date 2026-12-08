@@ -1,17 +1,23 @@
 name: component-ci
 
 on:
-  push:
-    branches-ignore: [main, dev]
   pull_request:
     branches: [dev]
+    # A closed or merged pull request starts a run only to take over the
+    # concurrency group below and cancel the run still in progress; no job
+    # runs for it.
+    types: [opened, synchronize, reopened, closed]
 
 permissions:
   contents: read
 
+concurrency:
+  group: component-ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   validate:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64, component-ci]
     timeout-minutes: 30
     steps:
