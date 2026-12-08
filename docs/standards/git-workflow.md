@@ -198,12 +198,15 @@ Git transport only, not to `gh`.
    rest of the shell session and probe again:
 
    ```bash
-   export GIT_CONFIG_COUNT=1
-   export GIT_CONFIG_KEY_0='url.ssh://git@ssh.github.com:443/.insteadOf'
-   export GIT_CONFIG_VALUE_0='git@github.com:'
+   n=${GIT_CONFIG_COUNT:-0}
+   export "GIT_CONFIG_KEY_$n=url.ssh://git@ssh.github.com:443/.insteadOf"
+   export "GIT_CONFIG_VALUE_$n=git@github.com:"
+   export GIT_CONFIG_COUNT=$((n + 1))
    ```
 
-   The rewrite reaches every Git process started from that shell: the gate's
+   The entry is appended because some agent environments already set
+   `GIT_CONFIG_*`; overwriting index 0 would drop their setting, and they may
+   overwrite it back before the next command. The rewrite reaches every Git process started from that shell: the gate's
    fetch, submodule commands, and the gate's `push_command`, which still runs
    unchanged. The remote name, leases, and hooks are unaffected.
 3. If port 443 also fails, stop and report the failure.
