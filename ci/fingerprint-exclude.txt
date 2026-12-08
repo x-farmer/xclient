@@ -1,0 +1,21 @@
+# Paths that no build, validator, image, or test of this repository reads.
+#
+# ci/fingerprint.py leaves them out of the fingerprint that CI uses to reuse an
+# earlier result, so a change that touches only these paths reruns nothing.
+# See the x-farmer-dev root ci/README.md ("Reusing results").
+#
+# Syntax: `**/` matches zero or more directories, `**` crosses `/`, `*` does
+# not, `!` re-includes a path, and the last matching line wins. A path not
+# listed always counts. `fingerprint.py check` fails when a Dockerfile,
+# workflow, Makefile, package manifest, validator, or `go:embed` reads an
+# excluded path. This file itself always counts.
+
+**/*.md
+docs/**
+.agents/**
+.claude/**
+.cursor/**
+.cursorindexingignore
+
+# pyproject.toml packages it as the project readme.
+!README.md
