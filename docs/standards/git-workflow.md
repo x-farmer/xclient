@@ -194,8 +194,9 @@ Git transport only, not to `gh`.
    timeout 20 git ls-remote --exit-code origin refs/heads/dev >/dev/null
    ```
 
-2. If the probe fails or times out, route GitHub SSH through port 443 for the
-   rest of the shell session and probe again:
+2. If the probe fails or times out, or a later fetch or push over port 22
+   hangs (a short probe can pass while larger transfers stall), route GitHub
+   SSH through port 443 for the rest of the shell session and probe again:
 
    ```bash
    n=${GIT_CONFIG_COUNT:-0}

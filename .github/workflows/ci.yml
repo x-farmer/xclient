@@ -7,23 +7,83 @@ on:
     # concurrency group below and cancel the run still in progress; no job
     # runs for it.
     types: [opened, synchronize, reopened, closed]
+  # A merge to dev validates nothing; `record` only carries the merged pull
+  # request's result over to dev, where every later pull request can read it.
+  push:
+    branches: [dev]
 
 permissions:
   contents: read
 
 concurrency:
-  group: component-ci-pr-${{ github.event.pull_request.number }}
+  group: component-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   validate:
-    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64, component-ci]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      - name: Check fingerprint exclusions
+        run: python3 ci/fingerprint.py check
+      - id: fingerprint
+        run: echo "key=validate-$(python3 ci/fingerprint.py compute)" >> "$GITHUB_OUTPUT"
+      # Content equal to an earlier passing run (a rebase merge, a re-pin, or a
+      # change to excluded paths only) reuses that result; see
+      # ci/fingerprint-exclude.txt.
+      - id: reuse
+        uses: actions/cache/restore@v6
+        with:
+          path: .ci-pass
+          key: ${{ steps.fingerprint.outputs.key }}
+          lookup-only: true
+      - if: steps.reuse.outputs.cache-hit == 'true'
+        run: echo "Reusing an earlier validation of identical content (${{ steps.fingerprint.outputs.key }})."
+      - if: steps.reuse.outputs.cache-hit != 'true'
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version-file: pyproject.toml
-      - run: uv python install
-      - run: skills/validate/scripts/validate.sh --install
+      - if: steps.reuse.outputs.cache-hit != 'true'
+        run: uv python install
+      - if: steps.reuse.outputs.cache-hit != 'true'
+        run: skills/validate/scripts/validate.sh --install
+      - if: steps.reuse.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .ci-pass
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > .ci-pass/run
+      - if: steps.reuse.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .ci-pass
+          key: ${{ steps.fingerprint.outputs.key }}
+
+  record:
+    if: github.event_name == 'push'
+    runs-on: [self-hosted, linux, x64, component-ci]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    steps:
+      # Keep the checkout credential: record fetches the merged pull request's
+      # head from this private repository.
+      - uses: actions/checkout@v7
+      - id: evidence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if fingerprint="$(python3 ci/fingerprint.py record-evidence --check-name validate)"; then
+            echo "key=validate-$fingerprint" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.evidence.outputs.key != ''
+        run: |
+          mkdir -p .ci-pass
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > .ci-pass/run
+      - if: steps.evidence.outputs.key != ''
+        uses: actions/cache/save@v6
+        with:
+          path: .ci-pass
+          key: ${{ steps.evidence.outputs.key }}
