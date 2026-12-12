@@ -30,9 +30,9 @@ changes only one subproject; see Issue Links in
 
 2. Show the developer the likely match and get an explicit confirmation of the
    issue number. Do not pick an issue silently when several could match.
-3. When none matches, ask the developer whether to open a new issue, or to have
-   the xfarm PM agent open it, and wait for the number. Open an issue only after
-   that confirmation:
+3. When none matches, open one with the scope agreed with the developer, as
+   Project Management in the x-farmer-dev root `AGENTS.md` describes. Without
+   write access, have the xfarm PM agent open it and wait for the number.
 
    ```bash
    gh issue create -R x-farmer/x-farmer-dev --title "<summary>" --body-file <file>
@@ -60,7 +60,7 @@ applicable Git working tree:
 
 ```bash
 python3 skills/prepare-feature-branch/scripts/prepare-feature-branch.py \
-  --branch <type>/<task-name> --issue <n>
+  --branch <branch> --issue <n>
 ```
 
 The script fetches first, rejects dirty state or branch-name collisions, and
@@ -68,8 +68,8 @@ creates the feature branch from the fetched `origin/dev` without making
 `origin/dev` its upstream.
 
 The empty branch is returned as `push_mode=not-ready` with no push command.
-After the first task commit is validated, rerun the gate and use its authorized
-`create-only` push command. The empty expected lease rejects a branch claimed
+After the first task commit is validated, rerun the gate and use its
+`create-only` push command when the task is delivered. The empty expected lease rejects a branch claimed
 by another machine after the fetch.
 
 If the current feature branch belongs to a completed or different task, do not
@@ -104,7 +104,7 @@ x-farmer-dev root, pass an affected submodule path explicitly:
 
 ```bash
 python3 skills/prepare-feature-branch/scripts/prepare-feature-branch.py \
-  --repo src/<project> --branch <type>/<task-name> --issue <n>
+  --repo src/<project> --branch <branch> --issue <n>
 ```
 
 Run the gate independently for every affected Git working tree. Prepare the
@@ -138,8 +138,8 @@ to that project before pushing.
 
 The gate prints `push_mode`, `push_expected_sha`, and the exact `push_command`
 permitted by the fetched state, and the task issue as `issue`. Use `--json`
-for machine-readable output. After explicit push authorization, execute only
-the emitted command:
+for machine-readable output. When the push is authorized (Push Authorization in
+`docs/standards/git-workflow.md`), execute only the emitted command:
 
 - `create-only`: first publication with an empty expected lease;
 - `fast-forward`: normal push with an explicit destination ref;

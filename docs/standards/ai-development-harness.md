@@ -11,9 +11,22 @@ instruction, standard, and skill reference usable.
 - Normative development rules live in `docs/standards/`.
 - Task workflows live in `skills/<name>/SKILL.md`.
 - Plan manuscripts live in `docs/plans/manuscripts/`.
+- Rules that hold on only one agent platform (which of its built-in defaults
+  stay and which give way to `AGENTS.md`) live in that platform's always-loaded
+  rule file, for example `.cursor/rules/cursor-platform.mdc` in the x-farmer-dev
+  root. Such a file is canonical for its platform, not an adapter: `AGENTS.md`
+  stays platform-neutral, and the platform file does not restate it.
 
 Do not place operational rules in a tool adapter. Update canonical content
 first, then regenerate or update the adapters.
+
+## Changing skills
+
+- A skill developers already use is not removed: its body becomes an adapter
+  that calls its replacement, keeping the skill's name and usage.
+- A skill or standard imported from outside this repository, for example from
+  vanguard, is adapted to this project's existing adjustments rather than
+  applied literally.
 
 ## Tool adapters
 

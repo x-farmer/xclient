@@ -28,15 +28,19 @@ remains the final integration decision.
 
 ## Branch Naming
 
-Feature branches use `<type>/<task-name>` or `<type>/<developer>/<task-name>`:
+A feature branch keeps one task's work apart from `dev` and `main`; that
+separation, not the name, is what this standard protects. Every repository of
+the task uses the same branch name.
 
-- `<type>` is the Conventional Commits type of the task's primary change, such
-  as `feat`, `fix`, `docs`, `ci`, `refactor`, `test`, or `chore`; see
-  [`conventional-commits.md`](conventional-commits.md).
-- `<task-name>` is a short kebab-case summary of the task, for example
-  `desktop-ux-polish`.
-- `<developer>` is optional and names the human owner. AI agents omit it by
-  default and never use a tool-specific prefix such as `codex/` or `cursor/`.
+- When the agent platform names branches itself, for example Cursor's
+  `cursor/<task-name>-<suffix>`, use that name as it is.
+- Otherwise use `<type>/<task-name>` or `<type>/<developer>/<task-name>`:
+  - `<type>` is the Conventional Commits type of the task's primary change,
+    such as `feat`, `fix`, `docs`, `ci`, `refactor`, `test`, or `chore`; see
+    [`conventional-commits.md`](conventional-commits.md).
+  - `<task-name>` is a short kebab-case summary of the task, for example
+    `desktop-ux-polish`.
+  - `<developer>` is optional and names the human owner; AI agents omit it.
 
 ## Issue Links
 
@@ -46,8 +50,9 @@ without relying on anyone remembering to link it.
 
 - Before the task branch is created, search the open `x-farmer/x-farmer-dev`
   issues for the task and confirm the match with the developer. When none
-  matches, ask the developer whether to open a new issue or to have the xfarm
-  PM agent open it; do not open one without that confirmation.
+  matches, open one with the scope agreed with the developer, as Project
+  Management in the x-farmer-dev root `AGENTS.md` describes; an agent without
+  write access has the xfarm PM agent open it.
 - Record the confirmed number with the preparation gate's `--issue <n>`. The
   gate keeps it in the clone's Git configuration as `branch.<branch>.issue` and
   prints it as `issue=` on every later run, including the run before push.
@@ -88,8 +93,8 @@ python3 skills/prepare-feature-branch/scripts/prepare-feature-branch.py \
 
 The creation result is `push_mode=not-ready` with no push command because an
 empty task branch must not be published. Make and validate the task commit,
-rerun the gate, and use the newly emitted `create-only` command only after push
-is authorized. Its empty expected lease makes the first push fail if another
+rerun the gate, and use the newly emitted `create-only` command when the task
+is delivered (see [Push Authorization](#push-authorization)). Its empty expected lease makes the first push fail if another
 machine created the branch after the fetch.
 
 When the existing worktree is dirty or another task needs to run concurrently,
@@ -130,8 +135,9 @@ After committing and before pushing a feature branch:
    `origin/dev` ancestry checks used when resuming work.
 3. Rebase onto `origin/dev` only when necessary.
 4. Rerun validation affected by the rebase.
-5. Read the gate's `push_mode`, `push_expected_sha`, and `push_command`. After
-   explicit push authorization, execute only that exact command:
+5. Read the gate's `push_mode`, `push_expected_sha`, and `push_command`. When
+   the push is authorized ([Push Authorization](#push-authorization)), execute
+   only that exact command:
    - `create-only` uses an empty expected lease and fails if the branch appeared
      after the fetch;
    - `fast-forward` uses a normal explicit refspec;
@@ -168,10 +174,13 @@ always stop the gate.
 
 ## Push Authorization
 
-Every push requires authorization from the task owner. A request that starts a
-delivery workflow, such as "finish and deliver this feature", authorizes the
-gate-emitted pushes, pull request creation, and component pull request
-rebase-merges that the workflow performs for that task. It never authorizes:
+A task the owner assigns includes its delivery. Once the task's work is done
+and validated, the gate-emitted pushes and the pull requests of the delivery
+workflow are authorized for that task without a separate request; component
+pull request rebase-merges follow the owner's confirmation of the
+verification handoff. Unfinished work, a plan, or a pause to ask the owner is
+not pushed, and an owner who says to plan only or not to push withholds the
+authorization. It never covers:
 
 - merging the x-farmer-dev root pull request, which only the platform owner
   performs;
