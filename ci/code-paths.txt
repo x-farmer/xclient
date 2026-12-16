@@ -1,0 +1,16 @@
+# Package source, tests, and the dependency lock that build and pytest read
+src/
+tests/
+pyproject.toml
+uv.lock
+.python-version
+# Package metadata hatchling reads when uv sync builds the project
+README.md
+LICENSE
+# Image: Dockerfile context and tag rule
+Dockerfile
+.dockerignore
+Makefile
+# Validator and the image build root CI runs
+skills/validate/scripts/
+skills/build-image/scripts/
