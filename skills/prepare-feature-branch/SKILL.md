@@ -5,21 +5,18 @@ description: Start or resume x-farmer feature work from the latest origin/dev wh
 
 # Prepare Feature Branch
 
-## When to Use This Skill
-
-Use this skill before editing for a new implementation task, before resuming an
-existing feature task, and before pushing a feature branch. Read and follow
-`docs/standards/git-workflow.md` first.
-
-This is a freshness, lifecycle, linear-history, and isolation gate. It does not
-commit, push, stash, discard changes, resolve conflicts, or decide that an old
-branch belongs to a new task.
+Run this gate before the first edit of a new or resumed task and before every
+push. It is a freshness, lifecycle, linear-history, and isolation gate; it
+leaves committing, pushing, conflict resolution, and deciding which task a
+branch belongs to to you. The rules and their reasons are in
+`docs/standards/git-workflow.md`. When the fetch fails or hangs, follow GitHub
+Connection there.
 
 ## Task Issue
 
 Every task is tracked by one issue in `x-farmer/x-farmer-dev`, also when it
-changes only one subproject; see Issue Links in
-`docs/standards/git-workflow.md`. Before creating the branch:
+changes only one subproject (Issue Links in `docs/standards/git-workflow.md`).
+Before creating the branch:
 
 1. Search the open issues for the task:
 
@@ -29,7 +26,7 @@ changes only one subproject; see Issue Links in
    ```
 
 2. Show the developer the likely match and get an explicit confirmation of the
-   issue number. Do not pick an issue silently when several could match.
+   issue number; when several could match, let the developer choose.
 3. When none matches, open one with the scope agreed with the developer, as
    Project Management in the x-farmer-dev root `AGENTS.md` describes. Without
    write access, have the xfarm PM agent open it and wait for the number.
@@ -66,6 +63,12 @@ python3 skills/prepare-feature-branch/scripts/prepare-feature-branch.py \
 The script fetches first, rejects dirty state or branch-name collisions, and
 creates the feature branch from the fetched `origin/dev` without making
 `origin/dev` its upstream.
+
+Every gate run also checks the local Git guards of the repository it prepares,
+as `install-git-hooks.py --check` does, and prints a `WARNING: local Git guards
+are inactive` line on stderr when they are missing. Then run
+`python3 skills/guard-git-operations/scripts/install-git-hooks.py` from the
+repository root to install the pre-push hook in every checkout before going on.
 
 The empty branch is returned as `push_mode=not-ready` with no push command.
 After the first task commit is validated, rerun the gate and use its
@@ -138,8 +141,9 @@ to that project before pushing.
 
 The gate prints `push_mode`, `push_expected_sha`, and the exact `push_command`
 permitted by the fetched state, and the task issue as `issue`. Use `--json`
-for machine-readable output. When the push is authorized (Push Authorization in
-`docs/standards/git-workflow.md`), execute only the emitted command:
+for machine-readable output. When the push is authorized (delivery is part of
+the task once its work is done and validated, unless the owner asked for a plan
+only or not to push), execute only the emitted command:
 
 - `create-only`: first publication with an empty expected lease;
 - `fast-forward`: normal push with an explicit destination ref;
@@ -151,8 +155,9 @@ A newly created branch with no task commit reports `not-ready` and also has no
 push command. `adopt-remote` has no push command; run its `adopt_command`
 instead.
 
-If the remote feature branch has changed since the fetch, the lease fails. Stop
-and review; never fall back to `--force`.
+If the remote feature branch has changed since the fetch, the lease fails. Fetch,
+stop, and review the remote change; the guards refuse `--force` and any other
+push shape.
 
 ## Safety Stops
 

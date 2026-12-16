@@ -5,6 +5,10 @@ codebase. All paths are relative to the xclient project root, so this harness
 works both as a standalone clone and as `src/xclient` inside x-farmer-dev. When
 a parent x-farmer-dev `AGENTS.md` exists, follow it in addition to this guide.
 
+Inside the x-farmer-dev monorepo, the root `AGENTS.md` already covers the shared
+rules (Git, delivery, commits, plans, harness): read only the sections below. In
+a standalone clone, also read `docs/standards/subproject-workflow.md`.
+
 ## Required XClient Reading
 
 Before planning, reviewing, or explaining xclient work, read:

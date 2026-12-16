@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict, dataclass, replace
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -15,6 +16,7 @@ import sys
 
 ISSUE_REPOSITORY = "x-farmer/x-farmer-dev"
 ISSUE_REFERENCE = re.compile(rf"(?:{re.escape(ISSUE_REPOSITORY)})?#?([1-9][0-9]*)")
+GUARD_INSTALLER = Path(__file__).resolve().parents[2] / "guard-git-operations" / "scripts" / "install-git-hooks.py"
 
 
 class PreparationError(RuntimeError):
@@ -494,6 +496,19 @@ def prepare_branch(
     )
 
 
+def guard_problems(repo: Path) -> list[str]:
+    """Return why the repository's local Git guards are inactive, as install-git-hooks.py --check reports."""
+    if not GUARD_INSTALLER.is_file():
+        return []
+    spec = importlib.util.spec_from_file_location("install_git_hooks", GUARD_INSTALLER)
+    if not spec or not spec.loader:
+        return []
+    installer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(installer)
+    top = git(repo, "rev-parse", "--show-toplevel", check=False).stdout.strip()
+    return installer.inspect(Path(top)) if top else []
+
+
 def format_result(result: PreparationResult, *, as_json: bool) -> str:
     """Render stable output for agents and shell integrations."""
     if as_json:
@@ -552,6 +567,12 @@ def main() -> int:
         return 1
 
     print(format_result(result, as_json=args.json))
+    for problem in guard_problems(args.repo):
+        print(
+            f"WARNING: local Git guards are inactive: {problem}; install them with "
+            "python3 skills/guard-git-operations/scripts/install-git-hooks.py from the repository root",
+            file=sys.stderr,
+        )
     return 0
 
 

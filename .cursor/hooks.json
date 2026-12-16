@@ -6,6 +6,12 @@
         "command": "python3 skills/guard-git-operations/scripts/guard-command.py --format cursor",
         "timeout": 15
       }
+    ],
+    "beforeMCPExecution": [
+      {
+        "command": "python3 skills/guard-git-operations/scripts/guard-command.py --format cursor",
+        "timeout": 15
+      }
     ]
   }
 }
