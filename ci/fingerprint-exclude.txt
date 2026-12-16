@@ -19,3 +19,7 @@ docs/**
 
 # pyproject.toml packages it as the project readme.
 !README.md
+
+# Synchronized from x-farmer-dev for agents; no build, validator, or test here runs them.
+skills/guard-git-operations/**
+skills/prepare-feature-branch/**

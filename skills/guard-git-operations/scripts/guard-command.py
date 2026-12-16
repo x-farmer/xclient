@@ -36,6 +36,7 @@ GITHUB_MCP_WRITES = {
     "enable_pull_request_auto_merge",
     "create_pull_request",
     "update_pull_request",
+    "update_pull_request_branch",
     *GITHUB_MCP_BRANCH_WRITES,
 }
 
@@ -388,6 +389,8 @@ def evaluate_mcp(tool: str, arguments: dict) -> Decision:
         if not arguments.get("expectedHeadSha"):
             return deny("bind the merge to the tested head with expectedHeadSha")
         return ALLOW
+    if name == "update_pull_request_branch":
+        return deny("updating a branch from its base adds a merge commit; refresh through the gate's rebase")
     if name == "create_pull_request" and arguments.get("base") != REQUIRED_BASE:
         return deny(f"pull requests target {REQUIRED_BASE}; pass base {REQUIRED_BASE}")
     if name == "update_pull_request" and arguments.get("base") not in {None, REQUIRED_BASE}:

@@ -1,4 +1,7 @@
 {
+  "enabledMcpjsonServers": [
+    "github"
+  ],
   "hooks": {
     "PreToolUse": [
       {
