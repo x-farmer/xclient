@@ -81,8 +81,11 @@ complete and must not require files above the repository root.
 
 Shared quality-baseline files may be synchronized from `x-farmer-dev`, but the
 committed copies in a subproject are authoritative and usable in a standalone
-clone. Files only subprojects carry, such as
-`docs/standards/subproject-workflow.md`, have their canonical copy in the root's
+clone. The CI key tool `ci/fingerprint.py` is one of them; the
+`ci/code-paths.txt` it reads, the paths that repository's builds, validator,
+and tests read, belongs to each repository and is never synchronized. Files
+only subprojects carry, such as `docs/standards/subproject-workflow.md`, have
+their canonical copy in the root's
 `skills/sync-dev-harness/subproject-files/`. A subproject `AGENTS.md` opens by
 saying that inside the monorepo the root guide already covers the shared rules,
 so an agent there reads only its component sections.

@@ -26,13 +26,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: Check fingerprint exclusions
+      - name: Check that build inputs read only code paths
         run: python3 ci/fingerprint.py check
       - id: fingerprint
         run: echo "key=validate-$(python3 ci/fingerprint.py compute)" >> "$GITHUB_OUTPUT"
-      # Content equal to an earlier passing run (a rebase merge, a re-pin, or a
-      # change to excluded paths only) reuses that result; see
-      # ci/fingerprint-exclude.txt.
+      # Code equal to an earlier passing run (a rebase merge, a re-pin, or a
+      # change outside the code paths only) reuses that result; see
+      # ci/code-paths.txt.
       - id: reuse
         uses: actions/cache/restore@v6
         with:
