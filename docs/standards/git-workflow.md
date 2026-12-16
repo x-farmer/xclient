@@ -100,34 +100,43 @@ push shape (`--force`, an unscoped lease, a push to `dev` or `main`,
 ## GitHub Connection
 
 The repositories are private and their remotes use SSH (`git@github.com:...`).
-Some networks reach GitHub on SSH port 22, others only on port 443. Fetch, pull,
-and push try port 22 first and fall back to `ssh.github.com:443`; they never
-fall back to HTTPS, a credential helper, or a token in a URL. This applies to
-Git transport only, not to `gh`.
+Git reaches GitHub over SSH on port 443 (`ssh.github.com`), because port 22
+stalls on several of the networks in use; it never falls back to HTTPS, a
+credential helper, or a token in a URL. This applies to Git transport only, not
+to `gh`.
 
-1. Probe port 22 before the gate fetches:
+Each machine carries this entry in `~/.ssh/config`; adding it changes the
+machine, so it waits for the machine owner's yes:
 
-   ```bash
-   timeout 20 git ls-remote --exit-code origin refs/heads/dev >/dev/null
-   ```
+```text
+Host github.com
+    HostName ssh.github.com
+    Port 443
+    User git
+    IdentityFile ~/.ssh/<key with access to x-farmer>
+    IdentitiesOnly yes
+```
 
-2. If the probe fails or times out, or a later fetch or push over port 22
-   hangs (a short probe can pass while larger transfers stall), route GitHub
-   SSH through port 443 for the rest of the shell session and probe again:
+`IdentitiesOnly` keeps SSH from offering another key first: GitHub accepts any
+registered key as its own account, and an account without access to x-farmer
+answers "Repository not found". The machine is ready when `ssh -T git@github.com`
+greets the account with access and
+`timeout 20 git ls-remote --exit-code origin refs/heads/dev` succeeds.
 
-   ```bash
-   n=${GIT_CONFIG_COUNT:-0}
-   export "GIT_CONFIG_KEY_$n=url.ssh://git@ssh.github.com:443/.insteadOf"
-   export "GIT_CONFIG_VALUE_$n=git@github.com:"
-   export GIT_CONFIG_COUNT=$((n + 1))
-   ```
+Where the entry is missing and the machine may not change, route one shell
+session through port 443 instead:
 
-   The entry is appended because some agent environments already set
-   `GIT_CONFIG_*`; overwriting index 0 would drop their setting, and they may
-   overwrite it back before the next command. The rewrite reaches every Git process started from that shell: the gate's
-   fetch, submodule commands, and the gate's `push_command`, which still runs
-   unchanged. The remote name, leases, and hooks are unaffected.
-3. If port 443 also fails, stop and report the failure.
+```bash
+n=${GIT_CONFIG_COUNT:-0}
+export "GIT_CONFIG_KEY_$n=url.ssh://git@ssh.github.com:443/.insteadOf"
+export "GIT_CONFIG_VALUE_$n=git@github.com:"
+export GIT_CONFIG_COUNT=$((n + 1))
+```
+
+The entry is appended because some agent environments already set
+`GIT_CONFIG_*`. The rewrite reaches every Git process started from that shell,
+including the gate's `push_command`. If port 443 fails, stop and report the
+failure.
 
 `ssh.github.com:443` serves the same host keys as `github.com`. Before its first
 use on a machine, add them from the already trusted `github.com` entries:
