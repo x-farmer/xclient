@@ -63,14 +63,15 @@ script or the tool's adapter template instead of editing them. The Git
 installer, because Git configuration cannot be committed.
 
 The root carries one GitHub MCP server, the launcher in
-`skills/manage-project/scripts/gh-user-token.py`, for every tool:
-`.cursor/mcp.json` (Cursor), `.mcp.json` (Claude Code), and
-`.codex/config.toml` (Codex). Each starts it from the checkout that contains
-the launcher, because the Cursor CLI does not expand `${workspaceFolder}`. The
-launcher drops the client's MCP Apps UI capability, so write tools act instead
-of waiting for a person to submit a form. Codex approves the server's tools
-without asking and disables the ones the guard would restrict, because no hook
-applies the guard there.
+`skills/manage-project/scripts/gh-user-token.py`, for Claude Code
+(`.mcp.json`) and Codex (`.codex/config.toml`). Each starts it from the
+checkout that contains the launcher. The launcher drops the client's MCP Apps
+UI capability, so write tools act instead of waiting for a person to submit a
+form. Cursor has no GitHub MCP server: there the server still answered write
+tools with a form, so Cursor agents write with `gh`
+(x-farmer/x-farmer-dev#275). Codex approves the server's tools without asking
+and disables the ones the guard would restrict, because no hook applies the
+guard there.
 
 ## Monorepo and standalone behavior
 
