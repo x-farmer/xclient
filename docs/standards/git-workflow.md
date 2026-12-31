@@ -87,15 +87,12 @@ The preparation gate runs at three points and refuses unsafe states:
   means the remote changed after the fetch: fetch again and stop for review,
   because overwriting it would discard someone's work.
 
-Two legitimate rewrites have explicit paths in the skill: a deliberate rewrite
-of the task's own published history (`--expect-remote-sha` with the remote SHA
-observed before the rewrite) and a server-side rebase such as GitHub's "Update
-branch" (`adopt-remote`). Remote commits whose content is absent locally are
-another owner's work and always stop the gate.
-
-Only the gate's `push_command` is pushed; the local guards refuse every other
-push shape (`--force`, an unscoped lease, a push to `dev` or `main`,
-`--no-verify`).
+The skill has explicit paths for the two legitimate rewrites: a deliberate
+rewrite of the task's own published history, and a server-side rebase such as
+GitHub's "Update branch". Remote commits whose content is absent locally are
+another owner's work and always stop the gate. The local guards
+(`skills/guard-git-operations/SKILL.md`) refuse every push other than the
+gate's `push_command`.
 
 ## GitHub Connection
 
@@ -162,25 +159,18 @@ reconciled after any subproject history rewrite.
 
 ## GitHub Merge Gate
 
-Agent-side synchronization and local guards are preventive. The intended
-merge-time enforcement for `dev` is:
-
-- require pull requests and required status checks;
-- require the pull request branch to be up to date with `dev` before merge;
-- prohibit direct pushes and force pushes to `dev`, including normal
-  administrator workflows unless an explicit break-glass procedure applies;
-- require linear history; and
-- allow only rebase merges.
-
-Current state: the organization's GitHub plan does not support branch
-protection or rulesets for private repositories, so GitHub enforces none of the
-pull request, status check, or push rules above. Repository settings do apply:
-every platform repository (x-farmer-dev, core, dashboard, desktop, xclient,
-client-kit, vscode, and clients) allows only rebase merges and uses `dev` as
-its default branch. Until rulesets are available, the platform owner's manual
-merge of the root pull request is the final integration gate, and the local
-guards described in `skills/guard-git-operations/SKILL.md` are the only
-automated enforcement on developer machines.
+The organization's GitHub plan enforces no branch protection or rulesets on
+these private repositories; the intended `dev` ruleset (pull requests with
+required checks, up to date with `dev`, no direct or force pushes, linear
+history, rebase merges only) is `.github/rulesets/dev-platform-gate.json`.
+Until GitHub enforces it, the platform owner's manual merge of the root pull
+request is the final integration gate, and the local guards
+(`skills/guard-git-operations/SKILL.md`) are the only automated enforcement.
+Repository settings do apply: the root and every submodule in `.gitmodules`
+use `dev` as the default branch and are meant to allow only rebase merges;
+`ci/README.md`, Repository settings, owns them, and
+`gh api repos/x-farmer/<repo> --jq '[.allow_rebase_merge,.allow_squash_merge,.allow_merge_commit]'`
+shows the current state.
 
 When concurrent pull-request volume makes repeated author-side rebases costly,
 prefer a GitHub merge queue. Before enabling it, every required GitHub Actions

@@ -86,9 +86,10 @@ assumption、相容性限制，或為何採用某個取捨。
 
 - 所有 public module、class、exception、function、method、protocol 與 constant 必須有 docstring。
 - 非 trivial size、non-obvious logic、或跨 layer boundary 的 internal function/method 也必須有 docstring。
-- Use case、port/protocol、CLI command adapter、HTTP/API adapter、config loader、credential/token handler、stream handler、retry helper、resource manager 即使未公開，也必須有維護價值的 docstring。
+- Use case、port/protocol、CLI command adapter、HTTP/API adapter、config loader、credential/token handler、stream handler、retry helper、resource manager 與跨 component 整合點即使未公開，也必須有維護價值的 docstring。
 - 任何業務規則、API contract mapping、資料一致性假設、效能取捨、相容性考量或特殊 edge case 必須註解說明。
 - 刻意忽略 exception、使用 broad exception isolation、繞過 type checker/linter、使用動態 import/reflection 或非典型 resource lifecycle 時，必須註解原因。
+- 處理 API token、credential、config file、request ID、streaming、retry、timeout、cancellation、terminal output、subprocess 或 resource cleanup 的程式碼，必須註解其安全假設與維護限制。
 
 ### Docstring 最低審查標準
 
@@ -200,4 +201,5 @@ AI agent 修改 xclient Python 程式碼時必須遵守以下規則：
 - 形式註解、identifier summary comment、只描述 `what` 的 comment 視為不符合規範；必須補足 contract、assumption、boundary 或 why。
 - 新增 CLI command、use case、adapter、infrastructure、config/auth/token/security 相關程式碼時，必須確認 docstring 達到本文件最低審查標準。
 - 不得用大量低價值註解填充；註解必須幫助未來讀者避免誤用或誤改。
-- 完成修改前應執行或建議執行相關格式化、lint、type check 與測試。
+- 完成修改前執行相關格式化、lint、type check 與測試，然後逐一手動檢視每個變更的 source file 是否符合本文件；工具通過只證明機械規則。任何檔案不符合時，先修正再進入下一個 milestone、to-do 或最終回覆。
+- 新增或修改多個 module 的大型實作，在功能可運作後另做一次 docstring、typing 與 CLI contract 的最終檢視，再回報完成。
