@@ -19,6 +19,12 @@
 #   itself, then drop the package source onto PYTHONPATH so the CLI is
 #   reachable via `python -m xclient`.
 #
+# Toolchain alignment:
+#   The build stage installs the uv version that pyproject.toml pins in
+#   `[tool.uv] required-version`. dev-requirements.json and the setup-uv
+#   steps of component and root CI read the same pin, so the image cannot
+#   drift from the uv that wrote uv.lock.
+#
 # Build (preferred — uses the Makefile tag rule):
 #
 #   make build-docker
@@ -33,8 +39,18 @@
 # Run:
 #
 #   docker run --rm ghcr.io/x-farmer/xclient:<tag> --help
-#   docker run --rm -e OPENAI_API_KEY=... ghcr.io/x-farmer/xclient:<tag> \
-#       chat --prompt "hello"
+#
+#   `chat` needs the Gateway base URL, a public model name, and an xFarms API
+#   Token. `-e XF_API_KEY` without a value forwards the variable exported in
+#   the calling shell, so the token stays out of the command line and shell
+#   history:
+#
+#   docker run --rm -e XF_API_KEY ghcr.io/x-farmer/xclient:<tag> \
+#       chat --base-url http://<gateway-host>:8080/v1 \
+#            --model demo/llama3-2-latest --message "hello"
+#
+#   XF_BASE_URL and XF_MODEL are the environment fallbacks for --base-url and
+#   --model; --api-key exists for throwaway tokens only.
 
 # ---------------------------------------------------------------------------
 # build: install uv, freeze uv.lock into a requirements.txt, and materialise
@@ -46,16 +62,28 @@ FROM python:3.11-slim-bookworm AS build
 
 WORKDIR /src
 
+# pyproject.toml is copied on its own so that only a change to it, which is
+# where the uv pin lives, invalidates the uv install layer below.
+COPY pyproject.toml ./
+
 # uv handles the lockfile; pip is reused for the actual install step because
 # it natively understands `--target` for non-venv site-packages layouts.
+#
+# The uv requirement is pyproject.toml's `required-version` specifier pasted
+# onto the package name ("==0.11.21" becomes "uv==0.11.21"). uv refuses to
+# run under any other version, so a build argument could only break the
+# build; the pin is read from the file instead. tomllib ships with 3.11.
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-cache-dir uv==0.5.5
+    pip install --no-cache-dir \
+        "uv$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["tool"]["uv"]["required-version"])')"
 
-COPY pyproject.toml uv.lock ./
+COPY uv.lock ./
 
 # Freeze the locked dependency set into a flat requirements list. The
 # --no-emit-project flag deliberately drops the xclient package itself: we
 # only want its dependency closure here, not an install of the project.
+# --frozen reads uv.lock as it is and needs no interpreter, so the builder's
+# Python 3.11 is never checked against `requires-python`.
 #
 # --no-hashes is required because uv.lock was resolved against the project's
 # declared `requires-python = ">=3.12"`, so it only records hashes for cp312+
@@ -69,7 +97,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
         --no-emit-project \
         --no-dev \
         --no-hashes \
-        --format requirements-txt \
+        --format requirements.txt \
         -o /tmp/requirements.txt
 
 RUN --mount=type=cache,target=/root/.cache/pip \

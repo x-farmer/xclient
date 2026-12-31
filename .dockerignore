@@ -55,8 +55,8 @@ Dockerfile
 .dockerignore
 
 # Local environment files. xclient receives configuration via env vars at
-# runtime (OPENAI_API_KEY, OTEL_EXPORTER_OTLP_ENDPOINT, …), not via
-# committed dotenv files.
+# runtime (XF_BASE_URL, XF_API_KEY, XF_MODEL, XF_OBS_*), not via committed
+# dotenv files.
 .env
 .env.*
 !.env.example

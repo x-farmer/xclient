@@ -13,11 +13,13 @@ a standalone clone, also read `docs/standards/subproject-workflow.md`.
 
 Before planning, reviewing, or explaining xclient work, read:
 
-1. `docs/standards/architecture.md` — understand the xclient Clean Architecture boundaries.
+1. `docs/standards/architecture.md` — the module rule: what each module owns
+   and may import, and where new behavior goes.
 
 Before adding or modifying any code, read:
 
-1. `docs/standards/architecture.md` — understand that xclient uses Clean Architecture as its design principle.
+1. `docs/standards/architecture.md` — place the change in its module, keep the
+   import direction, and update the CLI contract table and tests it names.
 2. `docs/standards/python-style.md` — follow Python naming, docstrings, type annotations, exceptions, CLI, and testing rules.
 3. `docs/standards/comment-content-rule.md` — apply the shared comment-content gate.
 
