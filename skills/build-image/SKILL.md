@@ -11,10 +11,9 @@ Build the x-farmer XClient project's OCI image with a git-derived tag:
 - `ghcr.io/x-farmer/xclient` — the thin OpenAI-compatible CLI client, shipped as
   a distroless Python 3.11 image (built from this project's `Dockerfile`).
 
-XClient produces a single image (`xclient`); there is no target to choose. The
-tag rule, registry/namespace flags, and `--push` behavior match the Core
-`build-images` and Dashboard `build-image` skills so every x-farmer image shares
-the same conventions.
+XClient produces a single image (`xclient`). The tag rule, registry/namespace
+flags, and `--push` behavior match the Core `build-images` and Dashboard
+`build-image` skills, so every x-farmer image shares the same conventions.
 
 This skill owns the helper script at
 `skills/build-image/scripts/build-image.sh`. Run all commands from the XClient
@@ -22,10 +21,8 @@ project root (the directory holding this project's `Makefile` and `Dockerfile`).
 
 ## When to Use This Skill
 
-Read this skill when the task asks to build, rebuild, or tag the XClient OCI
-image (`xclient`), or to push it to the registry. This skill produces the
-production OCI image; for local CLI development use the project's `uv`/`make`
-workflow (`make install`, `make test`) instead.
+Building, rebuilding, tagging, or pushing the production image `xclient`. Local
+CLI development uses `make install` and `make test` instead.
 
 ## Invocation
 
@@ -100,7 +97,7 @@ verbatim — pass a single platform (e.g. `linux/arm64`) or a comma-separated li
 
 ## Step 1 — Decide whether to push
 
-Confirm before running. Use the AskQuestion tool when the request is ambiguous.
+When the request leaves it open, ask the decision maker before running.
 
 - **Push?**: build only (default) or also push to the registry (`--push`, which
   requires being logged in — `docker login <registry>`, e.g.
@@ -159,13 +156,7 @@ pushes, and prints the final image reference.
 
 ## Notes
 
-- The tag value is exposed inside the image via `XCLIENT_VERSION` and the OCI
-  labels, so the running container reports the revision it was built from.
 - `--tag` overrides the rule everywhere for that build, including the in-image
   version stamp.
-- Requires Docker Engine, `make`, and `git` on the building host (the `uv`-based
-  dependency install happens inside the build container, so no host `uv` is
-  needed). `--push` additionally requires registry credentials
-  (`docker login <registry>`, e.g. `docker login ghcr.io`).
-- `--platform` additionally requires the Docker buildx plugin
-  (`docker buildx`). The plain (no `--platform`) path uses only `docker build`.
+- The building host needs Docker Engine, `make`, and `git`; the `uv` dependency
+  install runs inside the build container.
