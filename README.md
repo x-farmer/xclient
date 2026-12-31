@@ -35,59 +35,49 @@ PYTHONPATH=src python -m xclient chat --help
 
 `tests/test_cli.py` is a pytest test module, not the CLI entry point.
 
-## Local Gateway
+## Configure
 
-Use the API Gateway OpenAI-compatible base URL, including the `/v1` prefix:
+`xclient chat` needs three values. Each comes from an environment variable, or
+from the CLI flag that overrides it:
+
+| Variable | Flag | Value |
+| --- | --- | --- |
+| `XF_BASE_URL` | `--base-url` | API Gateway OpenAI-compatible base URL, including the `/v1` prefix, for example `http://localhost:8080/v1`. |
+| `XF_MODEL` | `--model` | Public model name, for example `demo/llama3-2-latest`. |
+| `XF_API_KEY` | `--api-key` | xFarms API Token, passed to the OpenAI SDK as `api_key`. |
+
+Keep the token in the environment: a flag value lands in shell history, `ps`
+output, and CI logs, while an exported variable does not. Export it from your
+secret store, or type it without echo:
 
 ```shell
-http://localhost:8080/v1
+export XF_BASE_URL=http://localhost:8080/v1
+export XF_MODEL=demo/llama3-2-latest
+read -rs -p 'xFarms API Token: ' XF_API_KEY && export XF_API_KEY
 ```
 
-Public OpenAI-compatible endpoints require an xFarms API Token as the OpenAI
-SDK `api_key`.
+`--api-key` is for throwaway tokens only, such as one minted for a single test
+run and revoked afterwards.
 
 ## Non-Streaming Chat
 
 ```shell
-uv run xclient chat \
-  --base-url http://localhost:8080/v1 \
-  --api-key xfk_xxx \
-  --model demo/llama3-2-latest \
-  --message "hello"
+uv run xclient chat --message "hello"
 ```
 
 ## Streaming Chat
 
 ```shell
-uv run xclient chat \
-  --base-url http://localhost:8080/v1 \
-  --api-key xfk_xxx \
-  --model demo/llama3-2-latest \
-  --message "hello" \
-  --stream
+uv run xclient chat --message "hello" --stream
 ```
 
-## Using Environment Variables
-
-`xclient chat` reads these environment variables when the matching CLI flag is
-omitted:
-
-- `XF_BASE_URL`
-- `XF_API_KEY`
-- `XF_MODEL`
-
-```shell
-export XF_BASE_URL=http://localhost:8080/v1
-export XF_API_KEY=xfk_xxx
-export XF_MODEL=demo/llama3-2-latest
-
-uv run xclient chat --message "hello"
-```
+## Overriding With Flags
 
 CLI flags take precedence over environment variables:
 
 ```shell
 uv run xclient chat \
+  --base-url http://localhost:8080/v1 \
   --model demo/llama3-2-latest \
   --message "hello"
 ```
@@ -95,16 +85,22 @@ uv run xclient chat \
 ## Debug Output
 
 Use `--debug` to print only non-secret selected settings and SDK exception
-details. Debug output never prints the API key.
+details on stderr. Debug output never prints the API key.
 
 ```shell
-uv run xclient chat \
-  --base-url http://localhost:8080/v1 \
-  --api-key xfk_xxx \
-  --model demo/llama3-2-latest \
-  --message "hello" \
-  --debug
+uv run xclient chat --message "hello" --debug
 ```
+
+## Output And Exit Codes
+
+Assistant content goes to stdout; logs, debug lines, and errors go to stderr.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | The SDK call completed and the assistant output was printed. |
+| `1` | The OpenAI SDK raised an error, or the SDK is not installed; stderr shows `OpenAI SDK error (<type>): <message>`. |
+| `2` | A required option is missing after environment fallback, or an `XF_OBS_*` variable has an invalid value. |
+| `130` | The request was interrupted with Ctrl-C while it was running. |
 
 ## Tracing
 
@@ -138,11 +134,7 @@ export XF_OBS_TRACING_ENDPOINT=127.0.0.1:4317
 export XF_OBS_TRACING_PROTOCOL=grpc
 export XF_OBS_TRACING_INSECURE=true
 
-uv run xclient chat \
-  --base-url http://localhost:8080/v1 \
-  --api-key xfk_xxx \
-  --model demo/llama3-2-latest \
-  --message "hello"
+uv run xclient chat --message "hello"
 ```
 
 Then open the traces in the dev Jaeger UI at `http://localhost:16686/`.
@@ -151,18 +143,21 @@ Then open the traces in the dev Jaeger UI at `http://localhost:16686/`.
 
 The production collector is reached over OTLP/HTTP on 443 at `otel.xfarms.io:443`
 (real TLS at the Cloudflare/nginx edge) and requires the ingest bearer token.
-Pass the tracing settings to the container as environment variables; keep the
-token in your shell/secret store and never commit it:
+Export the API token and the ingest token from your secret store, then forward
+them by name: `-e NAME` without a value copies the variable from the calling
+shell, so neither secret appears in the command line.
 
 ```shell
+export XF_OBS_TRACING_AUTH_TOKEN="$XF_OTLP_INGEST_TOKEN"
+
 docker run --rm \
-  -e XF_API_KEY=xfk_xxx \
+  -e XF_API_KEY \
+  -e XF_OBS_TRACING_AUTH_TOKEN \
   -e XF_OBS_ENVIRONMENT=production \
   -e XF_OBS_TRACING_ENABLED=true \
   -e XF_OBS_TRACING_ENDPOINT=otel.xfarms.io:443 \
   -e XF_OBS_TRACING_PROTOCOL=http \
   -e XF_OBS_TRACING_INSECURE=false \
-  -e XF_OBS_TRACING_AUTH_TOKEN="$XF_OTLP_INGEST_TOKEN" \
   ghcr.io/x-farmer/xclient:<tag> \
   chat \
     --base-url https://<api-gateway-host>/v1 \
